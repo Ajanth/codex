@@ -82,6 +82,7 @@ mod state;
 mod tasks;
 mod user_notification;
 mod user_shell_command;
+mod hooks;
 pub mod util;
 
 pub use apply_patch::CODEX_APPLY_PATCH_ARG1;

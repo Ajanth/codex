@@ -4,6 +4,7 @@ use crate::config::types::History;
 use crate::config::types::McpServerConfig;
 use crate::config::types::Notice;
 use crate::config::types::Notifications;
+use crate::hooks::EventHooks;
 use crate::config::types::OtelConfig;
 use crate::config::types::OtelConfigToml;
 use crate::config::types::OtelExporterKind;
@@ -156,6 +157,10 @@ pub struct Config {
     ///
     /// If unset the feature is disabled.
     pub notify: Option<Vec<String>>,
+
+    /// Event hooks for custom notifications and commands.
+    /// Supports both blocking (approval required) and non-blocking (task complete) hooks.
+    pub hooks: EventHooks,
 
     /// TUI notifications preference. When set, the TUI will send OSC 9 notifications on approvals
     /// and turn completions when not focused.
@@ -544,6 +549,10 @@ pub struct ConfigToml {
     /// Optional external command to spawn for end-user notifications.
     #[serde(default)]
     pub notify: Option<Vec<String>>,
+
+    /// Event hooks for custom notifications and commands.
+    #[serde(default)]
+    pub hooks: Option<EventHooks>,
 
     /// System instructions.
     pub instructions: Option<String>,
@@ -1109,6 +1118,7 @@ impl Config {
             forced_auto_mode_downgraded_on_windows,
             shell_environment_policy,
             notify: cfg.notify,
+            hooks: cfg.hooks.unwrap_or_default(),
             user_instructions,
             base_instructions,
             developer_instructions,
