@@ -598,6 +598,7 @@ impl Session {
             mcp_connection_manager,
             unified_exec_manager: UnifiedExecSessionManager::default(),
             notifier: UserNotifier::new(config.notify.clone()),
+            hook_executor: crate::hooks::HookExecutor::new(config.hooks.clone()),
             rollout: Mutex::new(Some(rollout_recorder)),
             user_shell: default_shell,
             show_raw_agent_reasoning: config.show_raw_agent_reasoning,
@@ -893,14 +894,25 @@ impl Session {
 
         let parsed_cmd = parse_command(&command);
         let event = EventMsg::ExecApprovalRequest(ExecApprovalRequestEvent {
-            call_id,
-            command,
-            cwd,
-            reason,
+            call_id: call_id.clone(),
+            command: command.clone(),
+            cwd: cwd.clone(),
+            reason: reason.clone(),
             risk,
             parsed_cmd,
         });
         self.send_event(turn_context, event).await;
+
+        // Execute blocking hook for approval required
+        let hook_notification = crate::hooks::HookNotification::ApprovalRequired {
+            thread_id: self.conversation_id.to_string(),
+            call_id,
+            cwd: cwd.display().to_string(),
+            command: Some(command),
+            reason,
+        };
+        self.services.hook_executor.execute_blocking(&hook_notification);
+
         rx_approve.await.unwrap_or_default()
     }
 
@@ -931,12 +943,23 @@ impl Session {
         }
 
         let event = EventMsg::ApplyPatchApprovalRequest(ApplyPatchApprovalRequestEvent {
-            call_id,
+            call_id: call_id.clone(),
             changes,
-            reason,
+            reason: reason.clone(),
             grant_root,
         });
         self.send_event(turn_context, event).await;
+
+        // Execute blocking hook for approval required (patch)
+        let hook_notification = crate::hooks::HookNotification::ApprovalRequired {
+            thread_id: self.conversation_id.to_string(),
+            call_id,
+            cwd: turn_context.cwd.display().to_string(),
+            command: None, // Patch approval doesn't have a command
+            reason,
+        };
+        self.services.hook_executor.execute_blocking(&hook_notification);
+
         rx_approve
     }
 
@@ -1888,9 +1911,20 @@ pub(crate) async fn run_task(
                             thread_id: sess.conversation_id.to_string(),
                             turn_id: turn_context.sub_id.clone(),
                             cwd: turn_context.cwd.display().to_string(),
-                            input_messages: turn_input_messages,
+                            input_messages: turn_input_messages.clone(),
                             last_assistant_message: last_agent_message.clone(),
                         });
+
+                    // Execute non-blocking hook for task completion
+                    let hook_notification = crate::hooks::HookNotification::TaskComplete {
+                        thread_id: sess.conversation_id.to_string(),
+                        turn_id: turn_context.sub_id.clone(),
+                        cwd: turn_context.cwd.display().to_string(),
+                        input_messages: turn_input_messages,
+                        last_assistant_message: last_agent_message.clone(),
+                    };
+                    sess.services.hook_executor.execute_non_blocking(&hook_notification);
+
                     break;
                 }
                 continue;
@@ -2609,6 +2643,7 @@ mod tests {
             mcp_connection_manager: McpConnectionManager::default(),
             unified_exec_manager: UnifiedExecSessionManager::default(),
             notifier: UserNotifier::new(None),
+            hook_executor: crate::hooks::HookExecutor::new(crate::hooks::EventHooks::default()),
             rollout: Mutex::new(None),
             user_shell: shell::Shell::Unknown,
             show_raw_agent_reasoning: config.show_raw_agent_reasoning,
@@ -2685,6 +2720,7 @@ mod tests {
             mcp_connection_manager: McpConnectionManager::default(),
             unified_exec_manager: UnifiedExecSessionManager::default(),
             notifier: UserNotifier::new(None),
+            hook_executor: crate::hooks::HookExecutor::new(crate::hooks::EventHooks::default()),
             rollout: Mutex::new(None),
             user_shell: shell::Shell::Unknown,
             show_raw_agent_reasoning: config.show_raw_agent_reasoning,

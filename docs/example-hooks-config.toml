@@ -1,0 +1,58 @@
+# Example Codex hooks configuration
+# This file demonstrates how to configure event hooks in Codex
+
+# Event hooks allow you to run custom commands when certain events occur
+[hooks]
+
+# Blocking hook - runs when approval/permission is required
+# The command will execute and Codex will WAIT for it to complete before
+# showing the approval prompt. This is useful for alerts that need to complete
+# before user interaction (e.g., playing a sound notification).
+#
+# The hook receives a JSON payload as the last argument with the following structure:
+# {
+#   "type": "approval-required",
+#   "thread-id": "uuid",
+#   "call-id": "string",
+#   "cwd": "/path/to/working/directory",
+#   "command": ["command", "args"],  // or null for patch approvals
+#   "reason": "optional reason string"
+# }
+#
+# Examples:
+# - Play a sound when approval is needed:
+#   on-approval-required = ["play", "/path/to/alert.wav"]
+#
+# - Use a notification system:
+#   on-approval-required = ["notify-send", "-u", "critical", "Codex Approval Required"]
+#
+# - Run a custom script:
+#   on-approval-required = ["/path/to/custom-script.sh"]
+#
+on-approval-required = ["play", "/usr/share/sounds/freedesktop/stereo/message.oga"]
+
+# Non-blocking hook - runs when a task/turn completes
+# The command is spawned and Codex continues without waiting for completion.
+# This is fire-and-forget, ideal for notifications.
+#
+# The hook receives a JSON payload as the last argument with the following structure:
+# {
+#   "type": "task-complete",
+#   "thread-id": "uuid",
+#   "turn-id": "string",
+#   "cwd": "/path/to/working/directory",
+#   "input-messages": ["user message"],
+#   "last-assistant-message": "assistant response"
+# }
+#
+# Examples:
+# - Desktop notification when task completes:
+#   on-task-complete = ["notify-send", "Codex Task Complete"]
+#
+# - Play completion sound:
+#   on-task-complete = ["play", "/path/to/complete.wav"]
+#
+# - Log to a file:
+#   on-task-complete = ["sh", "-c", "echo Task complete at $(date) >> /tmp/codex-log.txt"]
+#
+on-task-complete = ["notify-send", "Codex", "Task Complete"]
